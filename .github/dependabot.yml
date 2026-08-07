@@ -1,0 +1,32 @@
+# Dependency updates.
+#
+# This project pins every dependency, which makes builds reproducible but
+# means a pin silently rots into a known-vulnerable version. A scan found
+# 30 CVEs across 12 packages that way — including PyJWT, which verifies
+# auth tokens, and cryptography, which encrypts stored exchange keys.
+#
+# Dependabot opens the PR; CI decides whether it is safe to take.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Security-relevant packages travel together and get reviewed first.
+      security-critical:
+        patterns: ["cryptography", "PyJWT", "Werkzeug", "Flask*", "requests", "PyNaCl"]
+    ignore:
+      # The numeric stack moves as one unit and is pinned by vectorbt's
+      # numba requirement. Bumping any of these individually breaks the
+      # backtest engine; see docs/ROADMAP.md.
+      - dependency-name: numpy
+      - dependency-name: numba
+      - dependency-name: llvmlite
+      - dependency-name: vectorbt
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly

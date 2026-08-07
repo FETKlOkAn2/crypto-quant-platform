@@ -27,6 +27,21 @@ env:
 
 jobs:
 
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install pip-audit
+      - name: Known vulnerabilities in pinned dependencies
+        # Blocking. Pinning makes builds reproducible and makes pins rot
+        # silently; this is the other half of that trade. A scan of the
+        # original pins found 30 CVEs, including in the library that
+        # verifies auth tokens.
+        run: pip-audit -r requirements.txt --progress-spinner off
+
   lint:
     runs-on: ubuntu-latest
     steps:

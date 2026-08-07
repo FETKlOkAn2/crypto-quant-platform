@@ -13,7 +13,7 @@ VENV   ?= venv
 BIN     = $(VENV)/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help setup venv deps env seed serve demo report mcp test test-fast lint fmt clean docker-demo check
+.PHONY: help setup venv deps env seed serve demo report mcp test test-fast lint audit fmt clean docker-demo check
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -72,13 +72,17 @@ test: ## Run the full test suite with coverage
 test-fast: ## Run the test suite without coverage
 	@$(BIN)/pytest tests/ -q
 
+audit: ## Check dependencies for known vulnerabilities
+	@$(BIN)/pip install --quiet pip-audit
+	@$(BIN)/pip-audit -r requirements.txt --progress-spinner off
+
 lint: ## Check for errors and unused imports
 	@$(BIN)/ruff check core/ tests/ scripts/
 
 fmt: ## Auto-fix lint issues and sort imports
 	@$(BIN)/ruff check --fix core/ tests/ scripts/
 
-check: lint test ## Everything CI runs
+check: lint audit test ## Everything CI runs
 
 clean: ## Remove caches and build artefacts
 	@find . -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true

@@ -48,6 +48,12 @@ opt-in rather than mandatory. And a single backtest with pre-fitted
 parameters answers "what would this have returned", not "does this work";
 use the walk-forward for the second question.
 
+### Dependencies need active maintenance
+
+Pins do not age well. `pip-audit` blocks CI and Dependabot proposes weekly
+updates, but someone still has to review and merge them. An unmaintained fork
+of this repository will accumulate CVEs within months.
+
 ### Coverage is uneven
 
 `core/backtesting/` and `core/db_manipulation/` are covered mainly through

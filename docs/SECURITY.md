@@ -7,7 +7,12 @@ does about that, and where the limits are.
 
 ## Reporting a vulnerability
 
-Open a private security advisory on the repository rather than a public issue.
+Open a [private security advisory](https://github.com/FETKlOkAn2/crypto-quant-platform/security/advisories/new)
+rather than a public issue. I aim to acknowledge within 72 hours.
+
+This is a single-maintainer project with no paid support. I will fix what I
+can and say so plainly when I cannot — including telling you if something is
+out of scope rather than leaving a report unanswered.
 
 ---
 
@@ -111,16 +116,43 @@ because a client can otherwise spoof it to reset its own bucket.
 
 ---
 
+## Dependencies
+
+Every dependency is pinned, which makes builds reproducible — and makes a pin
+rot silently into a known-vulnerable version. Scanning the original pins found
+**30 known vulnerabilities across 12 packages**, including PyJWT (which
+verifies auth tokens) and cryptography (which encrypts stored exchange keys).
+
+That is now the other half of the trade:
+
+- `pip-audit` runs in CI as a **blocking** job — a known CVE fails the build
+- Dependabot opens grouped PRs weekly, with security-relevant packages first
+- `make audit` runs the same check locally
+
+Current status: **no known vulnerabilities.**
+
+The numeric stack (numpy, numba, llvmlite, vectorbt) is deliberately excluded
+from automatic updates. Those four move as a unit and are pinned by vectorbt's
+numba requirement; bumping any one breaks the backtest engine. See
+[ROADMAP.md](ROADMAP.md).
+
 ## Known gaps
 
 Stated plainly rather than discovered later:
 
-- No audit log of who started or stopped trading
-- No secret-manager integration; secrets come from the environment
-- No multi-tenancy — every authenticated user shares one trading engine
-- No SOC 2, no penetration test
-- Rate limiting does not survive multiple workers
-- Dependencies are pinned but not automatically scanned
+- **No audit log** of who started or stopped trading. For a single-operator
+  deployment the process log covers it; for anything with more than one
+  person it does not.
+- **No secret-manager integration.** Secrets come from the environment. Fine
+  behind a platform that injects them, insufficient if you need rotation and
+  access records.
+- **No multi-tenancy.** Every authenticated user shares one trading engine
+  and one set of exchange credentials. This is not a SaaS.
+- **Rate limiting does not survive multiple workers.** In-process sliding
+  window; a multi-worker deployment needs a shared store.
+- **No SOC 2, no penetration test.**
 
 None of these block a self-hosted single-operator deployment, which is what
-this is built for. All of them matter for a regulated multi-tenant one.
+this is built for. All of them matter for a regulated multi-tenant one, and
+if that is your situation you should treat this as a starting point rather
+than a finished product.

@@ -66,7 +66,7 @@ jobs:
 
       - name: Cache TA-Lib
         id: talib-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /usr/lib/libta-lib*
           key: talib-${{ runner.os }}-${{ env.TA_LIB_VERSION }}
@@ -111,7 +111,7 @@ jobs:
 
       - name: Cache TA-Lib
         id: talib-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /usr/lib/libta-lib*
           key: talib-${{ runner.os }}-${{ env.TA_LIB_VERSION }}

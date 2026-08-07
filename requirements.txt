@@ -22,7 +22,7 @@ scipy==1.14.1
 ta-lib==0.6.3
 vectorbt==0.26.2
 optuna==4.6.0
-scikit-learn==1.5.2
+scikit-learn==1.7.2
 
 # ── Web API ──────────────────────────────────────────────
 Flask==3.1.3

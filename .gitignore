@@ -1,0 +1,41 @@
+# ── Python ────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ── Virtualenvs ───────────────────────────────────────────
+venv/
+venv*/
+.venv/
+
+# ── Secrets ───────────────────────────────────────────────
+.env
+*.pem
+*.key
+
+# ── Generated data ────────────────────────────────────────
+# Seeded market data and runtime databases. Reproduce with:
+#   python -m scripts.seed_data
+# The committed fixtures under scripts/fixtures/ ARE tracked —
+# they are what makes the demo and CI work offline.
+database/
+*.db
+*.db-journal
+
+# ── Logs and run artefacts ────────────────────────────────
+logs/
+*.log
+results/
+
+# ── Agent worktrees / tooling ─────────────────────────────
+.claude/
+
+# ── IDE ───────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo

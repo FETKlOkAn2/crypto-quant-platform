@@ -1,0 +1,70 @@
+# ==========================================================
+# Runtime dependencies
+# ==========================================================
+# Development and test tooling lives in requirements-dev.txt.
+# Install both for local work:
+#     pip install -r requirements.txt -r requirements-dev.txt
+#
+# NOTE ON THE NUMERIC STACK
+# numpy/numba/llvmlite are held at these versions because
+# vectorbt 0.26.2 requires them, and that pins the project to
+# Python 3.10. Lifting it means validating vectorbt against a
+# newer numba — see docs/ROADMAP.md. Do not bump these
+# individually; the three move together.
+# ----------------------------------------------------------
+
+# ── Numeric / backtesting core ───────────────────────────
+numpy==1.23.5
+numba==0.56.4
+llvmlite==0.39.1
+pandas==2.2.3
+scipy==1.14.1
+ta-lib==0.6.3
+vectorbt==0.26.2
+optuna==4.6.0
+scikit-learn==1.5.2
+
+# ── Web API ──────────────────────────────────────────────
+Flask==3.1.0
+flask-cors==5.0.1
+Flask-SocketIO==5.5.1
+python-socketio==5.13.0
+python-engineio==4.12.0
+simple-websocket==1.1.0
+wsproto==1.2.0
+gevent==25.4.2
+Werkzeug==3.1.3
+click==8.1.8
+
+# ── Charting (base64 PNG export for the API) ─────────────
+plotly==5.24.1
+kaleido==0.2.1
+
+# ── Exchange connectivity ────────────────────────────────
+coinbase-advanced-py==1.8.1
+requests==2.32.3
+PyNaCl==1.5.0
+
+# ── Persistence ──────────────────────────────────────────
+SQLAlchemy==2.0.46
+
+# ── Security / config ────────────────────────────────────
+cryptography==43.0.3
+PyJWT==2.10.1
+python-dotenv==1.0.1
+
+# ── MCP server (agent-driven research surface) ───────────
+# Pinned, not >=. mcp 2.0 relocated mcp.server.fastmcp, so an open range
+# silently broke the MCP server on any clean install while a stale local
+# venv kept passing. Everything else in this file is pinned; this was the
+# one exception, and it is exactly the one that bit.
+mcp==1.27.1
+
+# ── Optional ─────────────────────────────────────────────
+# boto3 is only needed for AUTH_PROVIDER=cognito. The default
+# local provider has no cloud dependency, so this is not
+# installed by default. Enable with:
+#     pip install boto3
+#
+# psycopg2-binary is only needed for PostgreSQL. SQLite is the
+# default and requires nothing extra.

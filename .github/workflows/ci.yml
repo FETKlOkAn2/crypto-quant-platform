@@ -1,0 +1,174 @@
+# ==========================================================
+# CI
+# ==========================================================
+# lint    — syntax, undefined names, unused imports
+# test    — the suite, against the real import graph
+# smoke   — seeds data, boots the API, drives it end to end
+# docker  — builds the image and asserts it reports healthy
+#
+# The smoke and docker jobs exist because the test suite alone did not
+# catch a missing module that made the shipped container crash-loop:
+# the tests stubbed it into sys.modules, and the old docker job printed
+# logs without ever checking whether the container was actually up.
+# Anything that only fails at runtime has to be proven by running it.
+# ==========================================================
+
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+env:
+  PYTHON_VERSION: "3.10"
+  TA_LIB_VERSION: "0.6.4"
+
+jobs:
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff
+      - name: Lint
+        # Blocking. Unused imports and undefined names are how a broken
+        # import graph hides in plain sight.
+        run: ruff check core/ tests/ scripts/ --output-format=github
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Cache TA-Lib
+        id: talib-cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/lib/libta-lib*
+          key: talib-${{ runner.os }}-${{ env.TA_LIB_VERSION }}
+
+      - name: Install TA-Lib
+        if: steps.talib-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y build-essential wget
+          wget -q "https://github.com/ta-lib/ta-lib/releases/download/v${TA_LIB_VERSION}/ta-lib-${TA_LIB_VERSION}-src.tar.gz"
+          tar -xzf "ta-lib-${TA_LIB_VERSION}-src.tar.gz"
+          cd "ta-lib-${TA_LIB_VERSION}"
+          ./configure --prefix=/usr && make -j"$(nproc)" && sudo make install
+          sudo ldconfig
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Verify the app imports without test stubs
+        run: |
+          python -c "import core.webapp.app; print('webapp imports OK')"
+          python -c "import core.mcp.server; print('mcp imports OK')"
+          python - <<'PY'
+          from core.webapp.services.backtest_service import STRATEGY_MAP
+          assert len(STRATEGY_MAP) >= 15, f"only {len(STRATEGY_MAP)} strategies registered"
+          print(f"{len(STRATEGY_MAP)} strategies registered")
+          PY
+
+      - name: Run tests
+        run: pytest tests/ --cov=core --cov-report=term-missing
+
+  smoke:
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Cache TA-Lib
+        id: talib-cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/lib/libta-lib*
+          key: talib-${{ runner.os }}-${{ env.TA_LIB_VERSION }}
+
+      - name: Install TA-Lib
+        if: steps.talib-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y build-essential wget
+          wget -q "https://github.com/ta-lib/ta-lib/releases/download/v${TA_LIB_VERSION}/ta-lib-${TA_LIB_VERSION}-src.tar.gz"
+          tar -xzf "ta-lib-${TA_LIB_VERSION}-src.tar.gz"
+          cd "ta-lib-${TA_LIB_VERSION}"
+          ./configure --prefix=/usr && make -j"$(nproc)" && sudo make install
+          sudo ldconfig
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          sudo apt-get install -y jq
+
+      - name: Seed from committed fixtures
+        # --offline proves a clean clone works with no network, which is
+        # what the demo has to do on a prospect's machine.
+        run: python -m scripts.seed_data --offline
+
+      - name: Boot the API and drive it end to end
+        env:
+          TRADING_MODE: paper
+          AUTH_PROVIDER: none
+          SECRET_KEY: ci-smoke-secret-not-for-production
+          DATABASE_PATH: database
+        run: ./scripts/demo.sh --local
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [test]
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t crypto-quant:ci .
+
+      - name: Assert the container reports healthy
+        # Uses docker compose rather than a bare `docker run`, because that is
+        # what the README tells a user to run and what the compose file wires
+        # up: seed the database from the committed fixtures, *then* serve.
+        # A bare `docker run` starts the app with no market data, /api/health
+        # correctly reports 503, and the probe below fails for a reason that
+        # has nothing to do with the image being broken.
+        env:
+          HOST_PORT: "5000"
+        run: |
+          docker compose up -d demo
+
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:5000/api/health >/dev/null 2>&1; then
+              echo "API healthy after $((i*2))s"
+              curl -s http://localhost:5000/api/health | head -c 2000
+              echo
+              docker compose down -v
+              exit 0
+            fi
+            if [ -z "$(docker compose ps -q demo)" ]; then
+              echo "::error::Container exited. Logs:"
+              docker compose logs demo
+              exit 1
+            fi
+            sleep 2
+          done
+
+          echo "::error::API never became healthy. Logs:"
+          docker compose logs demo
+          docker compose down -v
+          exit 1

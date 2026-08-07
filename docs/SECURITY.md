@@ -1,0 +1,126 @@
+# Security
+
+This process holds credentials that can move money. What follows is what it
+does about that, and where the limits are.
+
+---
+
+## Reporting a vulnerability
+
+Open a private security advisory on the repository rather than a public issue.
+
+---
+
+## Exchange API keys
+
+Stored encrypted at rest with Fernet (AES-128-CBC + HMAC), keyed by
+PBKDF2-HMAC-SHA256 at 480,000 iterations from `ENCRYPTION_KEY` plus a
+**per-record** random salt.
+
+**There is no default key.** If `ENCRYPTION_KEY` is unset or shorter than 32
+characters, every encrypt and decrypt call raises `EncryptionNotConfigured`.
+
+This is deliberate. A previous version fell back to a constant defined in the
+source:
+
+```python
+ENCRYPTION_KEY = os.environ.get('ENCRYPTION_KEY', 'THIS_IS_A_DEVELOPMENT_KEY_REPLACE_IN_PRODUCTION')
+```
+
+Anyone holding a copy of the repository could decrypt any deployment that had
+not set the variable, and nothing warned that it had not been set. Failing
+closed turns a silent compromise into a startup error. The salt is now
+per-record rather than global, so identical secrets no longer produce identical
+ciphertext.
+
+Generate a key with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+**Back it up.** Losing `ENCRYPTION_KEY` makes every stored credential
+unreadable. Rotating it requires re-entering the keys.
+
+### Scoping exchange keys
+
+Create API keys with the narrowest permissions that work:
+
+- Enable **trading** and **balance query**
+- Disable **withdrawal** — this platform never needs it, and no bug in it
+  should be able to move funds off the venue
+- Restrict by IP where the exchange supports it
+
+---
+
+## Authentication
+
+Selected by `AUTH_PROVIDER`:
+
+| Provider | Notes |
+|----------|-------|
+| `local` (default) | Users in SQLite, scrypt password hashing (n=2¹⁵), HS256 tokens signed with `SECRET_KEY` |
+| `cognito` | AWS Cognito user pool, RS256 verified against the pool's JWKS |
+| `none` | No authentication |
+
+`none` refuses to start unless `TRADING_MODE` is **explicitly** `paper` or
+`backtest`. It is not enough for the mode to default to paper — both switches
+have to be thrown deliberately, so a deployment cannot arrive at
+"unauthenticated live trading" by omission. If the combination is unsafe the
+platform falls back to `local` rather than failing open or refusing to serve.
+
+### User enumeration
+
+Login, signup and password reset return the same response whether or not an
+account exists, and the local provider hashes a dummy password when the user is
+absent so response time does not leak either. An earlier version returned 404
+"User does not exist" from login and 409 from signup, which made both an
+enumeration oracle.
+
+### Rate limiting
+
+Credential endpoints allow 10 attempts per IP per 5-minute window. This is
+in-process — correct for a single-process deployment, insufficient behind a
+load balancer. `X-Forwarded-For` is trusted only when `TRUST_PROXY_HEADERS=1`,
+because a client can otherwise spoof it to reset its own bucket.
+
+---
+
+## Trading safety
+
+- `TRADING_MODE` defaults to `paper`; live requires setting it explicitly
+- The MCP server is paper-only — there is no tool that can place a real order
+- `LiveTrader` resolves its exchange client from the mode at construction, so a
+  paper run never constructs a live client
+- A trade whose risk-based size falls below the exchange minimum is skipped
+  rather than rounded up, which would breach the risk limit
+- Stop-loss and take-profit are checked on every tick
+- A drawdown circuit breaker blocks new positions past `max_drawdown`
+
+---
+
+## Deployment
+
+- The container runs as a non-root user
+- Serve behind a reverse proxy that terminates TLS. The image no longer bakes
+  in a self-signed certificate; the previous one carried a hardcoded CN
+  pointing at the author's old EC2 host
+- `ALLOWED_ORIGINS` should list your frontend origins only — never `*`
+- `.env` is written mode 0600 by `make env`
+- Never expose the API publicly with `AUTH_PROVIDER=none`
+
+---
+
+## Known gaps
+
+Stated plainly rather than discovered later:
+
+- No audit log of who started or stopped trading
+- No secret-manager integration; secrets come from the environment
+- No multi-tenancy — every authenticated user shares one trading engine
+- No SOC 2, no penetration test
+- Rate limiting does not survive multiple workers
+- Dependencies are pinned but not automatically scanned
+
+None of these block a self-hosted single-operator deployment, which is what
+this is built for. All of them matter for a regulated multi-tenant one.

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Walk-forward — RSI on BTC-USD</title>
+<style>
+:root{
+  --bg:#F5F7F6; --surface:#fff; --surface-2:#EDF0EF; --ink:#131819;
+  --ink-2:#4A5457; --ink-3:#6E7A7C; --rule:#D6DBD9;
+  --pos:#2F6B4F; --neg:#A32B22; --neutral:#6E7A7C;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0F1315; --surface:#171C1E; --surface-2:#1E2527; --ink:#E6EAE9;
+    --ink-2:#A6B0B0; --ink-3:#7C8788; --rule:#2A3235;
+    --pos:#5EA982; --neg:#E0685C; --neutral:#7C8788;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;padding:40px 20px 80px;background:var(--bg);color:var(--ink);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto}
+h1{font-size:27px;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:19px;margin:40px 0 12px;letter-spacing:-.005em}
+.sub{color:var(--ink-2);margin:0 0 26px;font-size:15px}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.verdict{background:var(--surface);border:1px solid var(--rule);
+  border-left:4px solid var(--accent);padding:20px 22px;border-radius:3px;margin-bottom:12px}
+.verdict .rating{font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--accent);font-weight:650;margin-bottom:8px}
+.verdict p{margin:0;max-width:68ch}
+.concerns{margin:12px 0 0;padding-left:20px;color:var(--ink-2);font-size:15px}
+.concerns li{margin-bottom:5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:1px;background:var(--rule);border:1px solid var(--rule);margin:22px 0}
+.cell{background:var(--surface);padding:14px 16px}
+.cell .k{font-size:11px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-3);display:block;margin-bottom:5px}
+.cell .v{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .neutral{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--rule);padding:18px;margin:14px 0;border-radius:3px}
+.chart{width:100%;height:auto;display:block}
+.chart .axis{stroke:var(--rule);stroke-width:1}
+.chart .diagonal{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:4 4;opacity:.6}
+.chart .tick{fill:var(--ink-3);font-size:10px;font-family:ui-monospace,monospace}
+.caption{color:var(--ink-3);font-size:13.5px;margin:8px 0 0;max-width:70ch}
+.tw{overflow-x:auto;border:1px solid var(--rule);background:var(--surface);margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:640px}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--rule);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);
+  background:var(--surface-2);font-weight:600}
+tbody tr:last-child td{border-bottom:none}
+td.params{font-family:ui-monospace,monospace;font-size:12px;color:var(--ink-2);
+  text-align:left;white-space:normal}
+.method{color:var(--ink-2);font-size:14.5px;max-width:70ch}
+.method li{margin-bottom:6px}
+footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--rule);
+  color:var(--ink-3);font-size:13px}
+
+:root{--accent:#8A5A1B}</style>
+</head><body><div class="wrap">
+
+<h1>RSI on BTC-USD</h1>
+<p class="sub">Walk-forward analysis · ONE_HOUR ·
+10 windows · parameters selected on sharpe</p>
+
+<div class="verdict">
+  <div class="rating">Marginal at best</div>
+  <p>Marginal at best: sharpe degrades by 1.12 from in-sample to out-of-sample, which is the signature of a curve-fitted parameter search.</p>
+  <ul class="concerns"><li>sharpe degrades by 1.12 from in-sample to out-of-sample, which is the signature of a curve-fitted parameter search</li></ul>
+</div>
+
+<div class="grid">
+  <div class="cell"><span class="k">Mean OOS return</span>
+    <span class="v neg">-2.16%</span></div>
+  <div class="cell"><span class="k">Buy &amp; hold</span>
+    <span class="v neg">-6.25%</span></div>
+  <div class="cell"><span class="k">Excess</span>
+    <span class="v pos">+4.09%</span></div>
+  <div class="cell"><span class="k">Beat benchmark</span>
+    <span class="v">8/10</span></div>
+  <div class="cell"><span class="k">IS→OOS degradation</span>
+    <span class="v neg">1.122</span></div>
+</div>
+
+<h2>Excess return per window</h2>
+<div class="card">
+<svg class="chart" viewBox="0 0 760 220" role="img"
+     aria-label="Excess return over buy and hold, per window">
+  <line class="axis" x1="46" y1="111.4" x2="748" y2="111.4"/>
+  <text class="tick" x="38" y="16" text-anchor="end">+12</text>
+  <text class="tick" x="38" y="115.4" text-anchor="end">0</text>
+  <text class="tick" x="38" y="194.0" text-anchor="end">-10</text>
+  <rect x="56.5" y="14.4" width="49.1" height="97.0" fill="var(--pos)" rx="1"><title>Window 1: +11.23pp vs buy &amp; hold</title></rect><rect x="126.7" y="111.4" width="49.1" height="4.5" fill="var(--neg)" rx="1"><title>Window 2: -0.53pp vs buy &amp; hold</title></rect><rect x="196.9" y="35.6" width="49.1" height="75.8" fill="var(--pos)" rx="1"><title>Window 3: +8.78pp vs buy &amp; hold</title></rect><rect x="267.1" y="66.0" width="49.1" height="45.4" fill="var(--pos)" rx="1"><title>Window 4: +5.25pp vs buy &amp; hold</title></rect><rect x="337.3" y="80.7" width="49.1" height="30.7" fill="var(--pos)" rx="1"><title>Window 5: +3.56pp vs buy &amp; hold</title></rect><rect x="407.5" y="111.4" width="49.1" height="82.6" fill="var(--neg)" rx="1"><title>Window 6: -9.57pp vs buy &amp; hold</title></rect><rect x="477.7" y="93.2" width="49.1" height="18.2" fill="var(--pos)" rx="1"><title>Window 7: +2.11pp vs buy &amp; hold</title></rect><rect x="547.9" y="65.3" width="49.1" height="46.1" fill="var(--pos)" rx="1"><title>Window 8: +5.34pp vs buy &amp; hold</title></rect><rect x="618.1" y="12.0" width="49.1" height="99.4" fill="var(--pos)" rx="1"><title>Window 9: +11.51pp vs buy &amp; hold</title></rect><rect x="688.3" y="83.6" width="49.1" height="27.7" fill="var(--pos)" rx="1"><title>Window 10: +3.21pp vs buy &amp; hold</title></rect>
+  <text class="tick" x="81.1" y="212" text-anchor="middle">1</text><text class="tick" x="151.3" y="212" text-anchor="middle">2</text><text class="tick" x="221.5" y="212" text-anchor="middle">3</text><text class="tick" x="291.7" y="212" text-anchor="middle">4</text><text class="tick" x="361.9" y="212" text-anchor="middle">5</text><text class="tick" x="432.1" y="212" text-anchor="middle">6</text><text class="tick" x="502.3" y="212" text-anchor="middle">7</text><text class="tick" x="572.5" y="212" text-anchor="middle">8</text><text class="tick" x="642.7" y="212" text-anchor="middle">9</text><text class="tick" x="712.9" y="212" text-anchor="middle">10</text>
+</svg></div>
+<p class="caption">Out-of-sample return minus buy-and-hold over the same period.
+Bars below the line are windows where simply holding the asset would have done
+better. Beating zero is not the bar; beating the benchmark is.</p>
+
+<h2>In-sample vs out-of-sample</h2><div class="card">
+<svg class="chart" viewBox="0 0 760 240" role="img"
+     aria-label="In-sample versus out-of-sample sharpe per window">
+  <line class="diagonal" x1="48.0" y1="206.0"
+        x2="746.0" y2="12.0"/>
+  <line class="axis" x1="48" y1="206" x2="746" y2="206"/>
+  <line class="axis" x1="48" y1="12" x2="48" y2="206"/>
+  <circle cx="683.7" cy="35.3" r="4.5" fill="var(--neg)" fill-opacity="0.75"><title>Window 1: in-sample 2.08, out-of-sample 1.64</title></circle><circle cx="609.5" cy="57.7" r="4.5" fill="var(--neg)" fill-opacity="0.75"><title>Window 2: in-sample 0.57, out-of-sample 0.00</title></circle><circle cx="581.7" cy="91.9" r="4.5" fill="var(--neg)" fill-opacity="0.75"><title>Window 3: in-sample 0.00, out-of-sample -2.51</title></circle><circle cx="581.7" cy="25.4" r="4.5" fill="var(--pos)" fill-opacity="0.75"><title>Window 4: in-sample 0.00, out-of-sample 2.36</title></circle><circle cx="581.7" cy="46.7" r="4.5" fill="var(--pos)" fill-opacity="0.75"><title>Window 5: in-sample 0.00, out-of-sample 0.80</title></circle><circle cx="643.5" cy="70.2" r="4.5" fill="var(--neg)" fill-opacity="0.75"><title>Window 6: in-sample 1.26, out-of-sample -0.92</title></circle><circle cx="628.2" cy="192.6" r="4.5" fill="var(--neg)" fill-opacity="0.75"><title>Window 7: in-sample 0.95, out-of-sample -9.88</title></circle><circle cx="545.1" cy="89.0" r="4.5" fill="var(--neg)" fill-opacity="0.75"><title>Window 8: in-sample -0.75, out-of-sample -2.30</title></circle><circle cx="430.7" cy="57.7" r="4.5" fill="var(--pos)" fill-opacity="0.75"><title>Window 9: in-sample -3.07, out-of-sample 0.00</title></circle><circle cx="581.7" cy="49.3" r="4.5" fill="var(--pos)" fill-opacity="0.75"><title>Window 10: in-sample 0.00, out-of-sample 0.61</title></circle>
+  <text class="tick" x="397" y="234"
+        text-anchor="middle">in-sample sharpe →</text>
+  <text class="tick" transform="rotate(-90 14 109)"
+        x="14" y="109" text-anchor="middle">out-of-sample →</text>
+</svg></div><p class="caption">Each point is one window. The dashed diagonal is a strategy that held up exactly. Points below it degraded once the parameters met data they were not fitted to — a cloud sitting well below the line is the signature of a curve-fitted search.</p>
+
+<h2>Per-window results</h2>
+<div class="tw"><table>
+  <thead><tr>
+    <th>#</th><th>Test from</th><th>IS return</th><th>OOS return</th>
+    <th>Benchmark</th><th>Excess</th><th>OOS Sharpe</th><th>Trades</th>
+    <th>Parameters</th>
+  </tr></thead>
+  <tbody><tr>
+          <td>1</td>
+          <td class="mono">2025-10-07</td>
+          <td class="pos">+7.96%</td>
+          <td class="pos">+2.29%</td>
+          <td class="neg">-8.95%</td>
+          <td class="pos"><strong>+11.23%</strong></td>
+          <td>1.64</td>
+          <td>3</td>
+          <td class="params">rsi_window=10</td>
+        </tr><tr>
+          <td>2</td>
+          <td class="mono">2025-10-24</td>
+          <td class="pos">+2.11%</td>
+          <td class="neg">-5.36%</td>
+          <td class="neg">-4.84%</td>
+          <td class="neg"><strong>-0.53%</strong></td>
+          <td>0.00</td>
+          <td>2</td>
+          <td class="params">rsi_window=10</td>
+        </tr><tr>
+          <td>3</td>
+          <td class="mono">2025-11-10</td>
+          <td class="pos">+0.19%</td>
+          <td class="neg">-6.21%</td>
+          <td class="neg">-15.00%</td>
+          <td class="pos"><strong>+8.78%</strong></td>
+          <td>-2.51</td>
+          <td>1</td>
+          <td class="params">rsi_window=30</td>
+        </tr><tr>
+          <td>4</td>
+          <td class="mono">2025-11-27</td>
+          <td class="neg">-6.53%</td>
+          <td class="pos">+4.12%</td>
+          <td class="neg">-1.13%</td>
+          <td class="pos"><strong>+5.25%</strong></td>
+          <td>2.36</td>
+          <td>1</td>
+          <td class="params">rsi_window=30</td>
+        </tr><tr>
+          <td>5</td>
+          <td class="mono">2025-12-13</td>
+          <td class="pos">+4.80%</td>
+          <td class="pos">+0.97%</td>
+          <td class="neg">-2.58%</td>
+          <td class="pos"><strong>+3.56%</strong></td>
+          <td>0.80</td>
+          <td>1</td>
+          <td class="params">rsi_window=20</td>
+        </tr><tr>
+          <td>6</td>
+          <td class="mono">2025-12-30</td>
+          <td class="pos">+7.02%</td>
+          <td class="neg">-0.79%</td>
+          <td class="pos">+8.78%</td>
+          <td class="neg"><strong>-9.57%</strong></td>
+          <td>-0.92</td>
+          <td>3</td>
+          <td class="params">rsi_window=8</td>
+        </tr><tr>
+          <td>7</td>
+          <td class="mono">2026-01-16</td>
+          <td class="pos">+4.72%</td>
+          <td class="neg">-16.95%</td>
+          <td class="neg">-19.05%</td>
+          <td class="pos"><strong>+2.11%</strong></td>
+          <td>-9.88</td>
+          <td>1</td>
+          <td class="params">rsi_window=20</td>
+        </tr><tr>
+          <td>8</td>
+          <td class="mono">2026-02-01</td>
+          <td class="neg">-4.52%</td>
+          <td class="neg">-7.01%</td>
+          <td class="neg">-12.35%</td>
+          <td class="pos"><strong>+5.34%</strong></td>
+          <td>-2.30</td>
+          <td>1</td>
+          <td class="params">rsi_window=20</td>
+        </tr><tr>
+          <td>9</td>
+          <td class="mono">2026-02-18</td>
+          <td class="neg">-20.84%</td>
+          <td class="pos">+6.83%</td>
+          <td class="neg">-4.68%</td>
+          <td class="pos"><strong>+11.51%</strong></td>
+          <td>0.00</td>
+          <td>4</td>
+          <td class="params">rsi_window=12</td>
+        </tr><tr>
+          <td>10</td>
+          <td class="mono">2026-07-15</td>
+          <td class="neg">-21.66%</td>
+          <td class="pos">+0.51%</td>
+          <td class="neg">-2.71%</td>
+          <td class="pos"><strong>+3.21%</strong></td>
+          <td>0.61</td>
+          <td>3</td>
+          <td class="params">rsi_window=12</td>
+        </tr></tbody>
+</table></div>
+
+
+<h2>Multiple testing</h2>
+<p class="caption">Searching a parameter grid and reporting the best result
+biases that result upward whether or not the strategy has any edge. With enough
+attempts, something looks good. These numbers say how good, by chance alone.</p>
+<div class="grid">
+  <div class="cell"><span class="k">Combinations tried</span>
+    <span class="v">6</span></div>
+  <div class="cell"><span class="k">Sharpe (per bar)</span>
+    <span class="v neg">-0.0126</span></div>
+  <div class="cell"><span class="k">Best-by-chance</span>
+    <span class="v">0.0212</span></div>
+  <div class="cell"><span class="k">Deflated Sharpe</span>
+    <span class="v neg">1.6%</span></div>
+</div>
+<div class="card">
+  <p>Sharpe is not positive, so there is nothing to deflate.</p>
+  <ul class="concerns"><li>returns are fat-tailed (kurtosis 15.0 against 3.0 for a normal distribution); tail risk is understated by Sharpe</li></ul>
+</div>
+<p class="caption"><strong>Deflated Sharpe</strong> is the probability the result
+reflects skill rather than selection, measured against what the best of
+6 zero-edge attempts would be expected to produce. The
+conventional bar is 95%. It also accounts for the shape of the returns —
+skew -0.22 and kurtosis 15.0 against
+3.0 for a normal distribution — because a plain Sharpe overstates a strategy
+that wins small, loses big, and has fat tails.</p>
+
+<h2>Parameter stability</h2>
+<p class="caption">How much the search moved between windows. A coefficient of
+variation above 0.5 means the optimiser kept landing somewhere different each
+time, which is what fitting noise looks like — however good the returns are.</p>
+<div class="tw"><table>
+  <thead><tr><th>Parameter</th><th>Mean</th><th>Stdev</th>
+    <th>Coef. of variation</th><th>Selected per window</th></tr></thead>
+  <tbody><tr>
+              <td class="mono">rsi_window</td>
+              <td>17.20</td>
+              <td>8.12</td>
+              <td class="pos">
+                0.472</td>
+              <td class="params">10, 10, 30, 30, 20, 8, 20, 20, 12, 12</td>
+            </tr></tbody>
+</table></div>
+
+
+<h2>Method</h2>
+<ul class="method">
+  <li>Parameters are selected from each training window's own results, held in
+      memory. They are never read back from a shared table — doing so is how an
+      earlier version scored "out-of-sample" windows with parameters fitted on
+      the test period.</li>
+  <li>A purge gap separates training from testing, so an indicator lookback or
+      an open position cannot straddle the boundary.</li>
+  <li>Out-of-sample windows do not overlap, so no bar is counted twice.</li>
+  <li>Selection defaults to Sharpe. Selecting on total return reliably picks
+      the most over-fitted corner of the parameter grid.</li>
+  <li>Each window is scored against buy-and-hold over the same period.</li>
+  <li>The deflated Sharpe corrects for how many parameter combinations were
+      searched, and for the skew and fat tails of the actual returns
+      (Bailey &amp; L&oacute;pez de Prado, 2014).</li>
+</ul>
+
+<footer>
+  Generated 2026-08-07 12:02 UTC · Crypto Quant Platform<br>
+  Past performance does not predict future results. This is a measurement of
+  historical behaviour, not a recommendation.
+</footer>
+
+</div></body></html>

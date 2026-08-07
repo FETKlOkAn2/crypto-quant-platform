@@ -1,0 +1,16 @@
+# ==========================================================
+# Development and test dependencies
+# ==========================================================
+#     pip install -r requirements.txt -r requirements-dev.txt
+# ----------------------------------------------------------
+
+pytest>=7.4.0
+pytest-cov>=4.1.0
+pytest-mock>=3.12.0
+pytest-asyncio>=0.23.0
+pytest-timeout>=2.2.0
+
+ruff>=0.6.0
+
+# Needed only to exercise the Cognito auth provider in tests.
+boto3>=1.38.0

@@ -1,0 +1,100 @@
+# ==========================================================
+# Crypto Quant Platform
+# ==========================================================
+#   docker compose up demo     — paper trading, no credentials, no auth
+#   docker compose up webapp   — real deployment, reads .env
+# ==========================================================
+
+x-common: &common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  networks: [trader-network]
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:5000/api/health"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 45s
+
+services:
+
+  # ── Demo ──────────────────────────────────────────────────
+  # Everything off that could cost money or need an account:
+  # paper trading only, authentication disabled, seeded from the
+  # committed fixtures so it works with no network access.
+  demo:
+    <<: *common
+    container_name: crypto-quant-demo
+    # Host port is configurable because macOS binds 5000 to AirPlay
+    # Receiver by default: HOST_PORT=5077 docker compose up demo
+    ports: ["${HOST_PORT:-5000}:5000"]
+    environment:
+      TRADING_MODE: paper
+      AUTH_PROVIDER: none
+      SECRET_KEY: demo-secret-key-not-for-production
+      DATABASE_PATH: /app/database
+      BACKTEST_DEFAULT_DAYS: 30
+    volumes:
+      - demo-data:/app/database
+      - ./logs:/app/logs
+    # Seed the database before serving, so the first backtest a
+    # prospect runs actually returns numbers.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        python -m scripts.seed_data --offline || exit 1
+        exec python -u -m core.webapp.app
+
+  # ── Real deployment ───────────────────────────────────────
+  # Reads .env. See .env.example for the full list; only
+  # SECRET_KEY and ENCRYPTION_KEY are strictly required.
+  webapp:
+    <<: *common
+    container_name: crypto-quant-api
+    ports: ["${HOST_PORT:-5000}:5000"]
+    environment:
+      # Required at runtime. Deliberately NOT using compose's `:?` required-
+      # variable syntax: compose interpolates every service in the file even
+      # when you target one, so a missing value here would block
+      # `docker compose build demo` — which is the one command that is
+      # supposed to need no configuration at all.
+      #
+      # The app validates these itself and fails closed with an actionable
+      # message; GET /api/health reports which one is missing.
+      SECRET_KEY: ${SECRET_KEY:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+
+      # Auth: 'local' (default, no cloud account) or 'cognito'
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+      COGNITO_APP_CLIENT_ID: ${COGNITO_APP_CLIENT_ID:-}
+      COGNITO_APP_CLIENT_SECRET: ${COGNITO_APP_CLIENT_SECRET:-}
+      COGNITO_USER_POOL_ID: ${COGNITO_USER_POOL_ID:-}
+      COGNITO_REGION: ${COGNITO_REGION:-eu-north-1}
+
+      # Trading
+      TRADING_MODE: ${TRADING_MODE:-paper}
+      BACKTEST_DEFAULT_DAYS: ${BACKTEST_DEFAULT_DAYS:-30}
+
+      # Storage
+      DATABASE_PATH: /app/database
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-5432}
+
+      # Set only when a trusted reverse proxy sits in front of this.
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+    volumes:
+      - ./database:/app/database
+      - ./logs:/app/logs
+
+networks:
+  trader-network:
+    driver: bridge
+
+volumes:
+  demo-data:
+    driver: local

@@ -1,0 +1,15 @@
+# Create repository for SQLite
+repo = HistoricalDataRepository(db_type="sqlite")
+
+# Get historical data
+data = repo.get_historical_from_db(
+    granularity="ONE_MINUTE",
+    symbols=["BTC-USD"],
+    num_days=7
+)
+
+# Export data
+repo.export_historical_to_db(data, granularity="ONE_HOUR")
+
+# Resample
+repo.resample_dataframe_from_db(granularity="ONE_MINUTE")

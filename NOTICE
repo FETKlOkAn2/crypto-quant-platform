@@ -1,0 +1,58 @@
+Crypto Quant Platform
+Copyright 2024-2026 Tomáš Maxim
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+--------------------------------------------------------------------------
+NO WARRANTY — TRADING RISK
+--------------------------------------------------------------------------
+
+This software places orders on cryptocurrency exchanges. It is provided
+"AS IS", without warranty of any kind. The authors and contributors accept
+no liability for trading losses, missed trades, incorrect order sizing,
+failure to enforce a stop-loss, exchange outages, data errors, or any other
+financial loss arising from its use.
+
+Nothing in this project constitutes financial, investment or trading
+advice. The included strategies are reference implementations for testing
+the framework, not recommendations. Cryptocurrency trading involves
+substantial risk of loss.
+
+Run it in paper mode. Read the code before you run it with real money.
+
+--------------------------------------------------------------------------
+THIRD-PARTY COMPONENTS
+--------------------------------------------------------------------------
+
+This product depends on third-party packages listed in requirements.txt,
+each under its own license. Notable ones:
+
+  vectorbt          Apache-2.0
+  pandas, NumPy     BSD-3-Clause
+  SciPy             BSD-3-Clause
+  scikit-learn      BSD-3-Clause
+  Flask, Werkzeug   BSD-3-Clause
+  gevent            MIT
+  Optuna            MIT
+  SQLAlchemy        MIT
+  plotly            MIT
+  cryptography      Apache-2.0 / BSD-3-Clause
+  PyJWT             MIT
+  TA-Lib (Python)   BSD-2-Clause
+
+The TA-Lib C library is distributed separately under the BSD license and
+must be installed on the host; see the Dockerfile.
+
+Market data fixtures under scripts/fixtures/ were retrieved from
+Coinbase's public market-data API and are included for testing and
+demonstration.

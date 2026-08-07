@@ -12,6 +12,9 @@ in an afternoon of reading the code, and finding it themselves is worse.
 `vectorbt==0.26.2` requires `numba==0.56.4`, which requires `numpy<1.24` and
 does not support Python 3.11+. The three move together.
 
+plotly is pinned below 6.x by the same dependency: plotly 6 removed
+`heatmapgl`, which vectorbt still references.
+
 Python 3.10 reaches end of security support in October 2026, so this needs
 resolving. It is not a version bump: it needs a compatibility pass against a
 newer numba, and possibly a move to `vectorbt-pro` or a different backtest

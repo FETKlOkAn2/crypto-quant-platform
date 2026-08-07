@@ -25,6 +25,9 @@ updates:
       - dependency-name: numba
       - dependency-name: llvmlite
       - dependency-name: vectorbt
+      # plotly 6 removed heatmapgl, which vectorbt 0.26.2 still references.
+      # Upgrading breaks every strategy import. Verified, not assumed.
+      - dependency-name: plotly
 
   - package-ecosystem: github-actions
     directory: "/"

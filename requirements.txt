@@ -37,6 +37,9 @@ Werkzeug==3.1.8
 click==8.4.2
 
 # ── Charting (base64 PNG export for the API) ─────────────
+# Held below 6.x: plotly 6 removed heatmapgl and vectorbt 0.26.2 still
+# references it, so upgrading breaks every strategy import. Tied to the
+# same vectorbt constraint as the numeric stack above.
 plotly==5.24.1
 kaleido==0.2.1
 

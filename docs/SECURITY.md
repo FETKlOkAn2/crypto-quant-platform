@@ -131,9 +131,39 @@ That is now the other half of the trade:
 
 Current status: **no known vulnerabilities.**
 
+### The lockfile
+
+`requirements.txt` declares 29 direct dependencies. Installing it pulls in 114
+packages — so pinning only the direct ones left **85 floating**, and the audit
+was scanning a set that was not what actually shipped. That is not theoretical:
+a stale environment here was running urllib3 2.2.3 with 6 CVEs while the audit
+reported clean, because urllib3 is never named in `requirements.txt`.
+
+`requirements.lock` pins all 114 with SHA-256 hashes:
+
+- The **Docker builder** installs with `--require-hashes`, so a tampered or
+  substituted artefact fails the build rather than shipping
+- **CI audits the lock**, so all 114 packages are scanned, not 29
+- **CI regenerates the lock and diffs it** against the committed one. Dependabot
+  edits `requirements.txt` and cannot update the lock, so without this gate a
+  merged bump would leave the image building the old version while the audit
+  passed against the new one
+
+Edit `requirements.txt` for any dependency change, then run:
+
+```bash
+make lock
+```
+
+The lock is generated inside the `linux/amd64` deployment image, not on your
+laptop — resolution is platform-specific, and a lock built on macOS selects
+wheels that make `--require-hashes` fail in the image that actually runs.
+
 The numeric stack (numpy, numba, llvmlite, vectorbt) is deliberately excluded
 from automatic updates. Those four move as a unit and are pinned by vectorbt's
-numba requirement; bumping any one breaks the backtest engine. See
+numba requirement; bumping any one breaks the backtest engine. plotly is held
+below 6.x by the same constraint — plotly 6 removed `heatmapgl`, which vectorbt
+still references, so upgrading breaks every strategy import. See
 [ROADMAP.md](ROADMAP.md).
 
 ## Known gaps

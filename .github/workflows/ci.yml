@@ -34,13 +34,33 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - run: pip install pip-audit
-      - name: Known vulnerabilities in pinned dependencies
+      - run: pip install pip-audit uv
+
+      - name: Known vulnerabilities across the full dependency closure
         # Blocking. Pinning makes builds reproducible and makes pins rot
         # silently; this is the other half of that trade. A scan of the
         # original pins found 30 CVEs, including in the library that
         # verifies auth tokens.
-        run: pip-audit -r requirements.txt --progress-spinner off
+        #
+        # Audits the lock, not requirements.txt. requirements.txt names 29
+        # direct dependencies; the lock covers all 114. Auditing only the
+        # direct pins leaves the other 85 unscanned, which is where a
+        # vulnerable urllib3 hid until the lock was introduced.
+        run: pip-audit -r requirements.lock --no-deps --progress-spinner off
+
+      - name: The lock matches requirements.txt
+        # Without this, a Dependabot bump to requirements.txt leaves the lock
+        # stale and the image keeps shipping the old version — the audit above
+        # would pass while testing something that is not what builds.
+        run: |
+          uv pip compile --generate-hashes --no-header --python-version 3.10 \
+              -o /tmp/check.lock requirements.txt --quiet
+          if ! diff -q <(grep -v '^#' /tmp/check.lock) <(grep -v '^#' requirements.lock) >/dev/null; then
+            echo "::error::requirements.lock is stale. Regenerate it with 'make lock' and commit the result."
+            diff <(grep -v '^#' requirements.lock) <(grep -v '^#' /tmp/check.lock) | head -40
+            exit 1
+          fi
+          echo "lock is in sync with requirements.txt"
 
   lint:
     runs-on: ubuntu-latest

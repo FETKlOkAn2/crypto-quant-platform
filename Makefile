@@ -13,7 +13,7 @@ VENV   ?= venv
 BIN     = $(VENV)/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help setup venv deps env seed serve demo report mcp test test-fast lint audit fmt clean docker-demo check
+.PHONY: help setup venv deps env seed serve demo report mcp test test-fast lint audit lock fmt clean docker-demo check
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -74,7 +74,19 @@ test-fast: ## Run the test suite without coverage
 
 audit: ## Check dependencies for known vulnerabilities
 	@$(BIN)/pip install --quiet pip-audit
-	@$(BIN)/pip-audit -r requirements.txt --progress-spinner off
+	@$(BIN)/pip-audit -r requirements.lock --no-deps --progress-spinner off
+
+lock: ## Regenerate requirements.lock after editing requirements.txt
+	@# Generated inside the deployment image, not on your laptop. Resolution
+	@# is platform-specific: a lock built on macOS picks different wheels
+	@# than the linux/amd64 image that actually runs, and --require-hashes
+	@# then fails the build.
+	@docker run --rm --platform linux/amd64 -v "$(PWD)":/w -w /w \
+		python:3.10-slim-bookworm bash -c '\
+			pip install -q uv && \
+			uv pip compile --generate-hashes --no-header --python-version 3.10 \
+				-o requirements.lock requirements.txt --quiet'
+	@echo "requirements.lock regenerated — commit it with the requirements.txt change."
 
 lint: ## Check for errors and unused imports
 	@$(BIN)/ruff check core/ tests/ scripts/

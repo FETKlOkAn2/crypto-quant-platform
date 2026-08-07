@@ -29,8 +29,13 @@ RUN wget -q "https://github.com/ta-lib/ta-lib/releases/download/v${TA_LIB_VERSIO
     && rm -rf "ta-lib-${TA_LIB_VERSION}" "ta-lib-${TA_LIB_VERSION}-src.tar.gz"
 
 WORKDIR /build
-COPY requirements.txt .
-RUN pip wheel --wheel-dir /wheels -r requirements.txt
+# The lock, not requirements.txt. requirements.txt lists direct dependencies
+# with floating transitives; two builds of the same commit could resolve
+# different versions of the other 85 packages. The lock pins all 114 with
+# hashes, so the image is byte-reproducible and --require-hashes rejects any
+# artefact that does not match.
+COPY requirements.lock .
+RUN pip wheel --wheel-dir /wheels --require-hashes -r requirements.lock
 
 
 # ----------------------------------------------------------
@@ -58,8 +63,13 @@ COPY --from=builder /usr/lib/libta-lib* /usr/lib/
 RUN ldconfig
 
 COPY --from=builder /wheels /wheels
-COPY requirements.txt .
-RUN pip install --no-index --find-links=/wheels -r requirements.txt \
+# Installs the wheel set the builder produced, not the lock. Hashes were
+# already verified there, at download time, against requirements.lock.
+# Re-checking here cannot work: ta-lib ships only as an sdist, so the
+# builder compiles it, and a locally built wheel never matches the hash of
+# the sdist it came from. --no-deps is safe because /wheels is the complete
+# resolved closure, and --no-index means nothing is fetched from the network.
+RUN pip install --no-index --no-deps /wheels/*.whl \
     && rm -rf /wheels
 
 # Run as a non-root user: this process holds exchange credentials.

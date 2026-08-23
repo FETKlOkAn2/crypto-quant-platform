@@ -301,10 +301,20 @@ class Trade():
                             "timestamp": datetime.datetime.now().isoformat()
                         })
 
+                    # total_volume_owned, not volume_to_risk. This amend
+                    # exists to chase the price, not to resize the exit.
+                    # volume_to_risk is a *fresh entry* size from
+                    # Risk_Handler.calculate_position_size and has nothing to
+                    # do with what is held: amending to it either sells more
+                    # than the position (a 0.40 BTC exit became a 3.02 BTC
+                    # sale in test) or, while the drawdown breaker is active
+                    # and calculate_position_size returns 0, amends the exit
+                    # to zero size and leaves the whole position with no exit
+                    # at the exact moment risk control is supposed to act.
                     sell_order = self.client.edit_order(
                         order_id=order_id,
                         symbol=self.symbol,
-                        volume=self.volume_to_risk,
+                        volume=self.total_volume_owned,
                         price=current_price,
                         side='sell'
                     )
@@ -328,15 +338,32 @@ class Trade():
             database_interaction.trade_export(sell_order, balance=self.client.get_account_balance())
 
             # Release the position from the risk handler so it stops counting
-            # against exposure limits and the correlation checks.
+            # against exposure limits and the correlation checks — but only
+            # once the venue agrees the position is actually gone.
+            #
+            # Closing unconditionally books a full-size P/L for a sell that
+            # may have filled partially or not at all, and deregisters the
+            # stop-loss for whatever is still held. The leftover then shows up
+            # in reconciliation as tracked=0 / actual>0, which classifies as
+            # WARN and never halts, so the residual sits on the exchange with
+            # no stop and no take-profit.
             open_id = self.risk.open_trade_for(self.symbol)
             if open_id is not None:
-                try:
-                    pnl = self.risk.close_trade(open_id, self.current_asset_price)
-                    logger.info("Closed %s at %.2f — P/L %.2f",
-                                self.symbol, self.current_asset_price, pnl)
-                except Exception as e:
-                    logger.error("Failed to close trade in risk handler: %s", e)
+                residual = self._remaining_holding()
+                if residual is not None and residual > self._dust_threshold():
+                    logger.error(
+                        "Not closing %s in the risk handler: %.8f still held "
+                        "after the sell. The stop stays registered so the "
+                        "residual keeps its exit.",
+                        self.symbol, residual,
+                    )
+                else:
+                    try:
+                        pnl = self.risk.close_trade(open_id, self.current_asset_price)
+                        logger.info("Closed %s at %.2f — P/L %.2f",
+                                    self.symbol, self.current_asset_price, pnl)
+                    except Exception as e:
+                        logger.error("Failed to close trade in risk handler: %s", e)
 
             if self.socketio:
                 balance = self.client.get_account_balance()
@@ -451,6 +478,30 @@ class Trade():
             return 0
 
         return size
+
+    def _remaining_holding(self):
+        """How much of *symbol* the venue still reports as held, or None.
+
+        Returns None when the balance cannot be read. Callers treat that as
+        "unknown", not as "zero" — deregistering a stop-loss because an API
+        call failed is exactly the wrong direction to fail in.
+        """
+        try:
+            return float(self.client.get_extended_balance(self.symbol))
+        except Exception as exc:
+            logger.error(
+                "Could not read the remaining %s balance after the sell: %s. "
+                "Treating the position as still open.", self.symbol, exc,
+            )
+            return None
+
+    def _dust_threshold(self):
+        """Below this, a residual is rounding, not a position.
+
+        The venue minimum is the natural line: anything under it cannot be
+        sold anyway, so holding it is not a risk the stop-loss can act on.
+        """
+        return self._exchange_minimum() or 0.0
 
     def _exchange_minimum(self):
         """Smallest order the venue will accept for this symbol."""

@@ -250,6 +250,84 @@ class TestSell:
         assert call_args.kwargs.get('volume') == 1.5 or \
                (len(call_args.args) > 2 and call_args.args[2] == 1.5)
 
+    @patch("core.trading.trade.database_interaction")
+    @patch("core.trading.trade.time")
+    def test_the_amend_reprices_the_exit_without_resizing_it(
+            self, mock_time, mock_db, risk_handler, mock_strategy,
+            mock_logbook, mock_client):
+        """The amend loop must not swap the exit size for an entry size.
+
+        It used to resend the order with volume_to_risk — a *fresh entry*
+        size from calculate_position_size, unrelated to what is held. Against
+        a real venue that sold a different quantity than the position: an
+        end-to-end paper run turned a 0.40 BTC exit into a 3.02 BTC sale.
+        """
+        mock_client.get_minimum_order_size.return_value = 0.0001
+        mock_client.get_extended_balance.return_value = 0.40
+        # The order must still be resting for the amend loop to run at all.
+        mock_client.any_open_orders.side_effect = [True, False, False, False]
+
+        trade = Trade(risk_handler, mock_strategy, mock_logbook)
+        trade.sell()
+
+        mock_client.edit_order.assert_called()
+        placed = mock_client.add_order.call_args.kwargs.get("volume")
+        amended = mock_client.edit_order.call_args.kwargs.get("volume")
+        assert amended == placed == 0.40
+
+    @patch("core.trading.trade.database_interaction")
+    @patch("core.trading.trade.time")
+    def test_the_amend_survives_an_active_circuit_breaker(
+            self, mock_time, mock_db, risk_handler, mock_strategy,
+            mock_logbook, mock_client):
+        """The worst case of the same bug.
+
+        A stop-loss is exactly what trips the drawdown breaker, and while it
+        is active calculate_position_size returns 0. Amending to that figure
+        set the resting exit to zero size and left the whole position on the
+        exchange with no exit, at the moment risk control was supposed to act.
+        """
+        mock_client.get_minimum_order_size.return_value = 0.0001
+        mock_client.get_extended_balance.return_value = 0.40
+        mock_client.any_open_orders.side_effect = [True, False, False, False]
+
+        trade = Trade(risk_handler, mock_strategy, mock_logbook)
+        trade.volume_to_risk = 0  # what an active breaker produces
+        trade.sell()
+
+        amended = mock_client.edit_order.call_args.kwargs.get("volume")
+        assert amended == 0.40, "the exit was amended to a non-holding size"
+
+    @patch("core.trading.trade.database_interaction")
+    @patch("core.trading.trade.time")
+    def test_a_residual_position_keeps_its_stop_registered(
+            self, mock_time, mock_db, risk_handler, mock_strategy,
+            mock_logbook, mock_client):
+        """Do not deregister the stop while the venue still reports a holding.
+
+        Closing unconditionally books a full-size P/L for a sell that may have
+        filled partially, and drops the stop for whatever is still held. The
+        leftover then reconciles as tracked=0 / actual>0, which is only a WARN
+        and never halts — so it would sit there with no exit.
+        """
+        mock_client.get_minimum_order_size.return_value = 0.0001
+        mock_client.get_extended_balance.return_value = 0.40
+
+        trade = Trade(risk_handler, mock_strategy, mock_logbook)
+        risk_handler.register_trade(
+            trade_id="OPEN-1", symbol=trade.symbol, entry_price=50000.0,
+            position_size=0.40, stop_loss_price=49000.0,
+            take_profit_price=52000.0,
+        )
+        assert risk_handler.open_trade_for(trade.symbol) == "OPEN-1"
+
+        trade.sell()  # balance still reports 0.40 held afterwards
+
+        assert risk_handler.open_trade_for(trade.symbol) == "OPEN-1", (
+            "the trade was closed in the risk handler while the venue still "
+            "reported the position as held"
+        )
+
 
 # ══════════════════════════════════════════════════════════════
 # GET_BALANCE_TO_RISK

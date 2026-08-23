@@ -131,12 +131,21 @@ class ExchangeClient(ABC):
 
     @abstractmethod
     def edit_order(self, order_id: str, symbol: str, volume: float,
-                   price: float, pickle: bool = False) -> dict:
+                   price: float, *, side: str, pickle: bool = False) -> dict:
         """Amend a resting order, returning the same shape as
         :meth:`add_order`.
 
         Venues without native amend should cancel and replace, and must
         return the *new* order id.
+
+        ``side`` is required and keyword-only. It is not optional and must
+        not be inferred: a cancel-and-replace venue has to know which side
+        to re-place, and every available signal is unreliable. Order ids are
+        opaque (Coinbase client ids are bare UUIDs), and volume is always
+        positive because :meth:`add_order` rejects anything else — so a
+        guess resolves to "buy" every time. Amending a stop-loss sell then
+        cancels the exit and opens *more* long exposure. Callers know the
+        side; they must say it.
         """
 
     @abstractmethod

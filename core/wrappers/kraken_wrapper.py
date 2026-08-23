@@ -397,7 +397,7 @@ class Kraken():
 
         return response_data
 
-    def edit_order(self, order_id, symbol, volume, price, pickle=False):
+    def edit_order(self, order_id, symbol, volume, price, *, side=None, pickle=False):
         try:
             url_path = '/0/private/EditOrder'
             url = self.base_url + url_path 
@@ -420,10 +420,14 @@ class Kraken():
 
             if pickle:
                 _pickle_response(f'updated_order_{symbol}', response_data)
-            print('order has been updated')
-            print(response_data)
-        except Exception:
-            print('Error occurred in edit_order()')
+            logger.info("Kraken amended order %s", order_id)
+            # Must return. Callers read txid from this to re-register the
+            # order with the risk handler; returning None silently drops the
+            # order from stop-loss enforcement.
+            return response_data
+        except Exception as exc:
+            logger.error("Kraken edit_order failed for %s: %s", order_id, exc)
+            return {"error": [f"edit_order failed: {exc}"], "result": {}}
 
     def get_closed_orders(self):
         urlpath = '/0/private/ClosedOrders'

@@ -260,16 +260,39 @@ class TestCoinbaseEditOrder:
     """Cancel-and-replace, and only when the cancel is confirmed."""
 
     def test_it_cancels_then_places(self, coinbase, sdk):
-        response = coinbase.edit_order("CB-ORDER-1", "BTC-USD", 0.05, 30500.0)
+        response = coinbase.edit_order(
+            "CB-ORDER-1", "BTC-USD", 0.05, 30500.0, side="buy")
         sdk.cancel_orders.assert_called_once_with(order_ids=["CB-ORDER-1"])
         assert response["result"]["txid"] == ["CB-ORDER-1"]
+
+    def test_amending_a_sell_replaces_it_with_a_sell(self, coinbase, sdk):
+        """The regression this contract change exists for.
+
+        The side used to be inferred, and every signal it inferred from was
+        unreliable: client order ids are bare UUIDs so the prefix test never
+        matched, and volume is always positive because add_order rejects
+        anything else. The guess resolved to "buy" every time, so amending a
+        stop-loss sell cancelled the exit and opened more long exposure.
+        """
+        response = coinbase.edit_order(
+            "CB-ORDER-1", "BTC-USD", 0.05, 29500.0, side="sell")
+
+        sdk.limit_order_gtc_sell.assert_called_once()
+        sdk.limit_order_gtc_buy.assert_not_called()
+        assert response["result"]["txid"] == ["CB-ORDER-1"]
+
+    def test_the_side_must_be_stated(self, coinbase):
+        """Inferring it is what caused the bug, so there is no default."""
+        with pytest.raises(TypeError):
+            coinbase.edit_order("CB-ORDER-1", "BTC-USD", 0.05, 30500.0)
 
     def test_a_refused_cancel_places_nothing(self, coinbase, sdk):
         """Two live orders where one was intended is worse than no amend."""
         sdk.cancel_orders.return_value = {
             "results": [{"success": False, "failure_reason": "ORDER_FILLED"}]
         }
-        response = coinbase.edit_order("CB-ORDER-1", "BTC-USD", 0.05, 30500.0)
+        response = coinbase.edit_order(
+            "CB-ORDER-1", "BTC-USD", 0.05, 30500.0, side="buy")
 
         assert response["result"]["txid"] == []
         assert "cancel refused" in response["error"][0]
@@ -277,7 +300,8 @@ class TestCoinbaseEditOrder:
 
     def test_a_failed_cancel_places_nothing(self, coinbase, sdk):
         sdk.cancel_orders.side_effect = Exception("network error")
-        response = coinbase.edit_order("CB-ORDER-1", "BTC-USD", 0.05, 30500.0)
+        response = coinbase.edit_order(
+            "CB-ORDER-1", "BTC-USD", 0.05, 30500.0, side="buy")
 
         assert "cancel failed" in response["error"][0]
         sdk.limit_order_gtc_buy.assert_not_called()

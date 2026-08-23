@@ -167,7 +167,8 @@ class Trade():
                             order_id=order_id,
                             symbol=self.symbol,
                             volume=self.volume_to_risk,
-                            price=current_price
+                            price=current_price,
+                            side='buy'
                         )
                     else:
                         logger.error("Invalid buy_order structure or no txid: %s", buy_order)
@@ -304,7 +305,8 @@ class Trade():
                         order_id=order_id,
                         symbol=self.symbol,
                         volume=self.volume_to_risk,
-                        price=current_price
+                        price=current_price,
+                        side='sell'
                     )
                 except Exception as e:
                     if self.socketio:

@@ -315,6 +315,8 @@ class PaperClient:
         symbol: str,
         volume: float,
         price: float,
+        *,
+        side: str | None = None,
         pickle: bool = False,
     ) -> Optional[Dict[str, Any]]:
         """Edit an existing order's price and volume.
@@ -324,6 +326,8 @@ class PaperClient:
             symbol: Trading pair (for Kraken compatibility).
             volume: New volume.
             price: New price.
+            side: Accepted for contract parity. The simulated book amends in
+                place and keeps the original side, so it is not needed here.
             pickle: Ignored.
 
         Returns:

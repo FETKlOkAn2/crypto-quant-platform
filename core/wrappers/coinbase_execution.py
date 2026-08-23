@@ -257,7 +257,7 @@ class CoinbaseExecutionClient(ExchangeClient):
         return _kraken_shaped(order_id, description)
 
     def edit_order(self, order_id: str, symbol: str, volume: float,
-                   price: float, pickle: bool = False) -> dict:
+                   price: float, *, side: str, pickle: bool = False) -> dict:
         """Cancel *order_id* and place a replacement.
 
         Coinbase's native edit only applies to certain order types and can
@@ -283,9 +283,6 @@ class CoinbaseExecutionClient(ExchangeClient):
             )
             return _kraken_shaped(None, errors=[f"cancel refused: {reason}"])
 
-        side = "buy" if str(order_id).startswith("buy") else None
-        if side is None:
-            side = "buy" if volume > 0 else "sell"
         return self.add_order(side, symbol, abs(volume), price)
 
     def any_open_orders(self, pickle: bool = False) -> bool:

@@ -144,10 +144,16 @@ reported clean, because urllib3 is never named in `requirements.txt`.
 - The **Docker builder** installs with `--require-hashes`, so a tampered or
   substituted artefact fails the build rather than shipping
 - **CI audits the lock**, so all 114 packages are scanned, not 29
-- **CI regenerates the lock and diffs it** against the committed one. Dependabot
+- **CI checks the lock covers every pin** in `requirements.txt`. Dependabot
   edits `requirements.txt` and cannot update the lock, so without this gate a
   merged bump would leave the image building the old version while the audit
-  passed against the new one
+  passed against the new one.
+
+  This deliberately asks whether the lock *satisfies* `requirements.txt`, not
+  whether it equals a fresh resolve. The first version of this check re-ran
+  `uv pip compile` and diffed the result, which meant any upstream release of
+  any transitive dependency turned CI red with nothing for a developer to fix.
+  An `alembic` patch release did exactly that within a day.
 
 Edit `requirements.txt` for any dependency change, then run:
 

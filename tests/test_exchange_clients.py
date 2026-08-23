@@ -279,7 +279,9 @@ class TestCoinbaseEditOrder:
 
         sdk.limit_order_gtc_sell.assert_called_once()
         sdk.limit_order_gtc_buy.assert_not_called()
-        assert response["result"]["txid"] == ["CB-ORDER-1"]
+        # CB-ORDER-2 is what the sell mock returns, so this also proves the
+        # replacement id is read from the sell that was actually placed.
+        assert response["result"]["txid"] == ["CB-ORDER-2"]
 
     def test_the_side_must_be_stated(self, coinbase):
         """Inferring it is what caused the bug, so there is no default."""

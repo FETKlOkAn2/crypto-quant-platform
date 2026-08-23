@@ -48,19 +48,48 @@ jobs:
         # vulnerable urllib3 hid until the lock was introduced.
         run: pip-audit -r requirements.lock --no-deps --progress-spinner off
 
-      - name: The lock matches requirements.txt
-        # Without this, a Dependabot bump to requirements.txt leaves the lock
-        # stale and the image keeps shipping the old version — the audit above
-        # would pass while testing something that is not what builds.
+      - name: The lock covers every pin in requirements.txt
+        # Asks whether the lock SATISFIES requirements.txt, not whether it
+        # equals a fresh resolve. The earlier version re-ran `uv pip compile`
+        # and diffed, which meant any upstream release of any transitive
+        # dependency turned CI red with nothing for a developer to fix —
+        # alembic 1.19.0 -> 1.19.1 did exactly that. This checks the thing
+        # that actually matters: that every version pinned in requirements.txt
+        # is the version the lock installs, so editing a pin without running
+        # `make lock` still fails the build.
         run: |
-          uv pip compile --generate-hashes --no-header --python-version 3.10 \
-              -o /tmp/check.lock requirements.txt --quiet
-          if ! diff -q <(grep -v '^#' /tmp/check.lock) <(grep -v '^#' requirements.lock) >/dev/null; then
-            echo "::error::requirements.lock is stale. Regenerate it with 'make lock' and commit the result."
-            diff <(grep -v '^#' requirements.lock) <(grep -v '^#' /tmp/check.lock) | head -40
-            exit 1
-          fi
-          echo "lock is in sync with requirements.txt"
+          python - <<'PY'
+          import re, sys
+
+          def pins(path):
+              out = {}
+              for line in open(path):
+                  line = line.split('#')[0].strip()
+                  m = re.match(r'^([A-Za-z0-9._-]+)==([^\s\\;]+)', line)
+                  if m:
+                      out[m.group(1).lower().replace('_', '-')] = m.group(2)
+              return out
+
+          direct = pins('requirements.txt')
+          locked = pins('requirements.lock')
+
+          bad = []
+          for name, want in sorted(direct.items()):
+              got = locked.get(name)
+              if got is None:
+                  bad.append(f'{name}=={want} is in requirements.txt but missing from the lock')
+              elif got != want:
+                  bad.append(f'{name}: requirements.txt pins {want}, lock installs {got}')
+
+          if bad:
+              print('::error::requirements.lock is out of sync. Run `make lock` and commit the result.')
+              for b in bad:
+                  print(f'  {b}')
+              sys.exit(1)
+
+          print(f'lock covers all {len(direct)} direct pins across {len(locked)} locked packages')
+          PY
+
 
   lint:
     runs-on: ubuntu-latest

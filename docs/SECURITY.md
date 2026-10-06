@@ -131,6 +131,12 @@ That is now the other half of the trade:
 
 Current status: **no known vulnerabilities.**
 
+Pins rot on their own. A scan six weeks after the last clearance found 18 new
+CVEs across three packages — fourteen of them in PyJWT, the library that
+verifies auth tokens. Nothing in the repo had changed. That is the whole
+argument for the blocking audit job: without it the rot is invisible until
+someone goes looking.
+
 ### The lockfile
 
 `requirements.txt` declares 29 direct dependencies. Installing it pulls in 114
@@ -154,6 +160,14 @@ reported clean, because urllib3 is never named in `requirements.txt`.
   `uv pip compile` and diffed the result, which meant any upstream release of
   any transitive dependency turned CI red with nothing for a developer to fix.
   An `alembic` patch release did exactly that within a day.
+
+**Declare extras explicitly.** `mcp` depends on `pyjwt[crypto]`, and a lock
+that pins bare `pyjwt` does not satisfy it: pip treats `pyjwt[crypto]` as a
+separate requirement, resolves it fresh from PyPI, and then fails the build
+under `--require-hashes` because that fresh resolution carries no hash. The
+fix is to name the extra in `requirements.txt` (`PyJWT[crypto]==...`) so the
+lock covers it. Any transitive dependency requested with an extra needs the
+same treatment.
 
 Edit `requirements.txt` for any dependency change, then run:
 

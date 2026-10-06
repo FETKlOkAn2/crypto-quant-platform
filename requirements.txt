@@ -18,7 +18,7 @@ numpy==1.23.5
 numba==0.56.4
 llvmlite==0.39.1
 pandas==2.3.3
-scipy==1.14.1
+scipy==1.15.3
 ta-lib==0.6.3
 vectorbt==0.26.2
 optuna==4.6.0

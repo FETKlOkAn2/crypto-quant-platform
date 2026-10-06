@@ -57,6 +57,7 @@ import numpy as np
 import pandas as pd
 
 from core.backtesting import deflated_sharpe
+from core.config import annualisation
 from core.config.constants import GRANULARITY_TO_SECONDS
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,11 @@ logger = logging.getLogger(__name__)
 SELECTION_METRICS = ("sharpe", "total_return", "calmar", "sortino")
 DEFAULT_SELECTION_METRIC = "sharpe"
 
-_TRADING_PERIODS_PER_YEAR = 365 * 24 * 3600  # seconds; scaled by granularity
+# Annualisation lives in core/config/annualisation.py, not here. It used to
+# be a private constant in this module, with vectorbt and _trial_sharpes
+# each deciding the same thing independently; see that module for why that
+# was a trap rather than a tidiness problem.
+_TRADING_PERIODS_PER_YEAR = annualisation.TRADING_PERIODS_PER_YEAR
 
 
 # ---------------------------------------------------------------------------
@@ -466,8 +471,7 @@ def purge_bars_for(granularity: str, holding_periods: int = 1,
 # ---------------------------------------------------------------------------
 
 def _annualisation_factor(granularity: str) -> float:
-    seconds = GRANULARITY_TO_SECONDS.get(granularity, 3600)
-    return math.sqrt(_TRADING_PERIODS_PER_YEAR / seconds)
+    return annualisation.annualisation_factor(granularity)
 
 
 def metrics_from_portfolio(pf, granularity: str) -> Metrics:
@@ -605,7 +609,7 @@ def _trial_sharpes(hyper, granularity: str) -> list[float]:
         return []
 
     seconds = GRANULARITY_TO_SECONDS.get(granularity, 3600)
-    periods_per_year = _TRADING_PERIODS_PER_YEAR / seconds
+    periods_per_year = annualisation.periods_per_year(granularity)
 
     if isinstance(values, pd.Series):
         raw = [float(v) for v in values.values]

@@ -34,6 +34,32 @@ from core.db_manipulation.db_operations import DatabaseOperations
 
 logger = logging.getLogger(__name__)
 
+
+def table_name_for(symbol: str, granularity: str) -> str:
+    """The table a symbol's OHLCV lands in. Inverse of :func:`symbol_from_table`."""
+    return f"{symbol.replace('-', '_')}_{granularity.lower()}"
+
+
+def symbol_from_table(table: str, granularity: str) -> str | None:
+    """Recover the symbol from a table name, or None if it is not this granularity.
+
+    Strips the known granularity suffix rather than guessing where the symbol
+    ends. The previous implementation took the first two underscore-separated
+    parts, which silently assumed every symbol looks like ``BASE-QUOTE``:
+
+        BTC-USD + ONE_DAY -> BTC_USD_one_day -> "BTC-USD"   correct
+        CC      + ONE_DAY -> CC_one_day      -> "CC-one"    wrong
+
+    A single-token symbol was therefore written successfully and then became
+    permanently unreachable, because the name it was stored under never
+    matched the name it was looked up by. The caller reports "no historical
+    data, seed it first" while the rows sit in the database.
+    """
+    suffix = f"_{granularity.lower()}"
+    if not table.endswith(suffix):
+        return None
+    return table[: -len(suffix)].replace("_", "-")
+
 # How many candles fit in a single calendar day for each granularity.
 ROWS_PER_DAY: dict = {
     "ONE_MINUTE": 1440,
@@ -149,7 +175,12 @@ class HistoricalDataRepository:
             tables_to_process = []
             for table in tables:
                 # Table names look like  BTC_USD_one_minute  →  clean = 'BTC-USD'
-                clean_name = "-".join(table.split("_")[:2])
+                clean_name = symbol_from_table(table, granularity)
+                if clean_name is None:
+                    logger.debug(
+                        "Skipping %s: not a %s table", table, granularity
+                    )
+                    continue
                 if not symbols or clean_name in symbols:
                     tables_to_process.append((table, clean_name))
 
@@ -294,7 +325,7 @@ class HistoricalDataRepository:
                     logger.warning("Skipping empty DataFrame for %s", symbol)
                     continue
 
-                table_name = f"{symbol.replace('-', '_')}_{granularity.lower()}"
+                table_name = table_name_for(symbol, granularity)
                 try:
                     db.to_sql(df, table_name, if_exists="replace", index=True)
                     logger.info(

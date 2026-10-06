@@ -6,10 +6,15 @@ import numpy as np
 import pandas as pd
 import vectorbt as vbt
 
+from core.config import annualisation
 from core.config.constants import GRANULARITY_TO_FREQ
 from core.strategies.strategy import Strategy
 
 logger = logging.getLogger(__name__)
+
+# Pin vectorbt's annualisation to ours rather than trusting its default,
+# which is another library's global setting and can move under a version bump.
+annualisation.apply_to_vectorbt()
 
 _GRANULARITY_FREQ: dict[str, str] = GRANULARITY_TO_FREQ
 

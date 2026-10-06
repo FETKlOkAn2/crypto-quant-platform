@@ -7,6 +7,28 @@ in an afternoon of reading the code, and finding it themselves is worse.
 
 ## Known limitations
 
+### Annualisation assumes a market that never closes
+
+`core/config/annualisation.py` defines one trading year as 365 days, which is
+correct for crypto and wrong for anything with a session calendar. Equities and
+futures trade roughly 252 days a year, so every Sharpe, Sortino and Calmar
+would be overstated by about 20% on such an asset.
+
+Changing the constant is necessary but not sufficient, and the order matters.
+Three consumers read it — the buy-and-hold benchmark, vectorbt's strategy
+metrics, and the de-annualisation that feeds the deflated Sharpe — and they
+fail asymmetrically if they move apart:
+
+- benchmark only → outperformance appears or vanishes from units alone
+- de-annualisation only → E[max SR] shrinks, the deflation bar **drops**, and
+  overfit strategies start passing
+
+`tests/test_annualisation.py` asserts the three agree for every granularity, so
+a partial change fails the build rather than quietly changing results. Anything
+beyond crypto also needs contract expiry, roll handling and integer position
+sizing, none of which exist — see the notes on the exchange contract below.
+
+
 ### Python 3.10 only
 
 `vectorbt==0.26.2` requires `numba==0.56.4`, which requires `numpy<1.24` and

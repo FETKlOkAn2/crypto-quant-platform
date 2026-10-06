@@ -8,8 +8,13 @@ import talib as ta
 import vectorbt as vbt
 
 import core.utils.utils as utils
+from core.config import annualisation
 
 logger = logging.getLogger(__name__)
+
+# Pin vectorbt's annualisation to ours rather than trusting its default,
+# which is another library's global setting and can move under a version bump.
+annualisation.apply_to_vectorbt()
 
 
 # ---------------------------------------------------------------------------

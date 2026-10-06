@@ -41,7 +41,7 @@ click==8.4.2
 # references it, so upgrading breaks every strategy import. Tied to the
 # same vectorbt constraint as the numeric stack above.
 plotly==5.24.1
-kaleido==0.2.1
+kaleido==1.3.0
 
 # ── Exchange connectivity ────────────────────────────────
 coinbase-advanced-py==1.8.1

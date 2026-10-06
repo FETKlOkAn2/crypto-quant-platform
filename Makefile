@@ -7,13 +7,18 @@
 #   make test    — run the test suite
 # ==========================================================
 
-PYTHON ?= python3
+# Python 3.10 specifically — vectorbt 0.26.2 pins numba 0.56.4, which does
+# not build on 3.11+. Prefer a real python3.10 over whatever `python3` points
+# at, because on a machine with pyenv `python3` is frequently 3.9 and the
+# failure it produces is useless: pip reports "no matching distribution for
+# scipy==1.14.1" rather than "wrong Python". Override with `make PYTHON=...`.
+PYTHON ?= $(shell command -v python3.10 2>/dev/null || command -v python3)
 HOST_PORT ?= 5000
 VENV   ?= venv
 BIN     = $(VENV)/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help setup venv deps env seed serve demo report mcp test test-fast lint audit lock fmt clean docker-demo check
+.PHONY: help setup venv check-python verify-venv deps env seed serve demo report mcp test test-fast lint audit lock fmt clean docker-demo check
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -28,8 +33,39 @@ setup: venv deps env seed ## One-command setup: deps, secrets, market data
 	@echo "    make demo     # run the guided walkthrough"
 	@echo ""
 
-venv:
+venv: check-python
 	@test -d $(VENV) || $(PYTHON) -m venv $(VENV)
+
+check-python: ## Verify the interpreter can actually build this project
+	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 10) else 1)' 2>/dev/null || { \
+		echo ""; \
+		echo "  This project needs Python 3.10."; \
+		echo "  Found: $$($(PYTHON) -V 2>&1) at $(PYTHON)"; \
+		echo ""; \
+		echo "  vectorbt 0.26.2 requires numba 0.56.4, which does not build on"; \
+		echo "  3.11+. See docs/ROADMAP.md for why this is pinned."; \
+		echo ""; \
+		echo "  macOS:  brew install python@3.10 && make setup"; \
+		echo "  pyenv:  pyenv install 3.10 && make PYTHON=\$$(pyenv root)/versions/3.10*/bin/python setup"; \
+		echo "  Linux:  sudo apt install python3.10 python3.10-venv && make setup"; \
+		echo ""; \
+		echo "  Or skip all of it:  make docker-demo"; \
+		echo ""; \
+		exit 1; \
+	}
+	@echo "  using $$($(PYTHON) -V 2>&1)"
+
+verify-venv: ## Catch a venv built by the wrong interpreter
+	@test -d $(VENV) || { echo "  no venv yet — run: make setup"; exit 1; }
+	@$(BIN)/python -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 10) else 1)' 2>/dev/null || { \
+		echo ""; \
+		echo "  The existing venv is $$($(BIN)/python -V 2>&1), not 3.10."; \
+		echo "  It was probably created before python3.10 was installed."; \
+		echo ""; \
+		echo "    rm -rf $(VENV) && make setup"; \
+		echo ""; \
+		exit 1; \
+	}
 
 deps: venv ## Install runtime + dev dependencies
 	@$(BIN)/pip install --quiet --upgrade pip

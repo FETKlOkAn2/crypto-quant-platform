@@ -18,8 +18,12 @@ tools give you.
 RSI on BTC-USD, 18 windows, one self-contained HTML file
 ([download and open it](https://raw.githubusercontent.com/FETKlOkAn2/crypto-quant-platform/main/docs/examples/walk-forward-report.html)).
 
+**Needs Python 3.10** — not 3.9, not 3.11. vectorbt pins numba, numba pins
+the interpreter; see [ROADMAP.md](docs/ROADMAP.md). `make setup` checks and
+tells you how to fix it. Or skip it entirely with `make docker-demo`.
+
 ```bash
-git clone <repo> && cd backend
+git clone <repo> && cd crypto-quant-platform
 make setup        # deps, generated secrets, real market data
 make demo         # health → strategies → backtest → walk-forward → paper trading
 ```
